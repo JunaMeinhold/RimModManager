@@ -1,7 +1,6 @@
 ﻿namespace WorkerShared
 {
     using System;
-    using System.Buffers;
     using System.Net.Sockets;
     using System.Threading;
     using System.Threading.Tasks;
@@ -10,6 +9,7 @@
     {
         private readonly TcpClient client;
         private readonly NetworkStream stream;
+        private readonly SendQueue sendQueue;
         private readonly CancellationTokenSource cancellationTokenSource = new();
         private readonly Dictionary<MessageType, Func<WorkerClientRemote, IPCMessage, Task>> handlers = [];
         private Task? messageHandlerTask;
@@ -27,6 +27,7 @@
         {
             this.client = client;
             stream = client.GetStream();
+            sendQueue = new(stream);
 
             SetHandler(MessageType.Heartbeat, HeartbeatHandler);
             SetHandler(MessageType.ClientReady, ClientReadyHandler);
@@ -190,28 +191,16 @@
             await SendMessageAsync(new LightIPCMessage(type), cancellationToken);
         }
 
-        public async ValueTask SendMessageAsync<T>(T record, CancellationToken cancellationToken = default) where T : IRecord
+        public ValueTask SendMessageAsync<T>(in T record, CancellationToken cancellationToken = default) where T : IRecord
         {
-            var length = record.Length;
-            var totalLength = IPCMessage.HeaderSize + length;
-            var buffer = ArrayPool<byte>.Shared.Rent(totalLength);
-            try
-            {
-                var span = buffer.AsSpan();
-                IPCMessage message = new(record.Type, (uint)length);
-                message.Write(span);
-                record.Write(span[IPCMessage.HeaderSize..]);
-                await stream.WriteAsync(buffer.AsMemory(0, totalLength), cancellationToken);
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(buffer);
-            }
+            sendQueue.Enqueue(in record);
+            return ValueTask.CompletedTask;
         }
 
-        public async ValueTask SendRawAsync(ReadOnlyMemory<byte> memory, CancellationToken cancellationToken = default)
+        public ValueTask SendRawAsync(ReadOnlyMemory<byte> memory, CancellationToken cancellationToken = default)
         {
-            await stream.WriteAsync(memory, cancellationToken);
+            sendQueue.EnqueueRaw(memory.Span);
+            return ValueTask.CompletedTask;
         }
 
         public void Dispose()
@@ -222,6 +211,7 @@
                 clientReadySignal.Dispose();
                 heartbeatTask?.Wait();
                 messageHandlerTask?.Wait();
+                sendQueue.Dispose();
                 stream.Dispose();
                 client.Dispose();
                 disposedValue = true;

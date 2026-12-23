@@ -1,5 +1,4 @@
-﻿using System.Buffers;
-using System.Net.Sockets;
+﻿using System.Net.Sockets;
 
 namespace WorkerShared
 {
@@ -9,6 +8,7 @@ namespace WorkerShared
         private readonly int masterPort;
         private TcpClient client;
         private NetworkStream stream;
+        private SendQueue sendQueue;
         private readonly CancellationTokenSource cancellationTokenSource;
         private readonly Dictionary<MessageType, Func<WorkerIPCClient, IPCMessage, Task>> handlers = [];
         private Task messageHandlerTask;
@@ -23,6 +23,7 @@ namespace WorkerShared
             this.masterPort = masterPort;
             client = null!;
             stream = null!;
+            sendQueue = null!;
             messageHandlerTask = null!;
             cancellationTokenSource = new();
         }
@@ -42,6 +43,7 @@ namespace WorkerShared
         {
             client = new(masterAddress, masterPort);
             stream = client.GetStream();
+            sendQueue = new(stream);
 
             SetMessageHandler(MessageType.Heartbeat, HeartbeatHandler);
             SetMessageHandler(MessageType.Shutdown, ShutdownHandler);
@@ -140,23 +142,10 @@ namespace WorkerShared
             await SendMessageAsync(new LightIPCMessage(type), cancellationToken);
         }
 
-        public async ValueTask SendMessageAsync<T>(T record, CancellationToken cancellationToken = default) where T : IRecord
+        public ValueTask SendMessageAsync<T>(in T record, CancellationToken cancellationToken = default) where T : IRecord
         {
-            var length = record.Length;
-            var totalLength = IPCMessage.HeaderSize + length;
-            var buffer = ArrayPool<byte>.Shared.Rent(totalLength);
-            try
-            {
-                var span = buffer.AsSpan();
-                IPCMessage message = new(record.Type, (uint)length);
-                message.Write(span);
-                record.Write(span[IPCMessage.HeaderSize..]);
-                await stream.WriteAsync(buffer.AsMemory(0, totalLength), cancellationToken);
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(buffer);
-            }
+            sendQueue.Enqueue(in record);
+            return ValueTask.CompletedTask;
         }
 
         public void Dispose()
@@ -165,6 +154,7 @@ namespace WorkerShared
             {
                 cancellationTokenSource.Cancel();
                 messageHandlerTask.Wait();
+                sendQueue?.Dispose();
                 stream.Dispose();
                 client.Dispose();
                 disposedValue = true;
