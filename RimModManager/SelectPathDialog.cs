@@ -21,7 +21,7 @@
 
         protected override void DrawContent()
         {
-            var gameFolder = config.GameFolder;
+            var gameFolder = config.GameFolder ?? string.Empty;
             if (ImGui.InputText("Game Folder"u8, ref gameFolder, 2048))
             {
                 config.GameFolder = gameFolder;
@@ -42,7 +42,7 @@
                 }, this, DialogFlags.CenterOnParent);
             }
 
-            var gameConfigFolder = config.GameConfigFolder;
+            var gameConfigFolder = config.GameConfigFolder ?? string.Empty;
             if (ImGui.InputText("Game Config Folder"u8, ref gameConfigFolder, 2048))
             {
                 config.GameConfigFolder = gameConfigFolder;
@@ -63,7 +63,7 @@
                 }, this, DialogFlags.CenterOnParent);
             }
 
-            var steamModFolder = config.SteamModFolder;
+            var steamModFolder = config.SteamModFolder ?? string.Empty;
             if (ImGui.InputText("Steam Mod Folder"u8, ref steamModFolder, 2048))
             {
                 config.SteamModFolder = steamModFolder;
