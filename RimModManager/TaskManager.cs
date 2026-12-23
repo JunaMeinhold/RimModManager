@@ -2,7 +2,6 @@
 {
     using Hexa.NET.ImGui;
     using Hexa.NET.ImGui.Widgets;
-    using Hexa.NET.KittyUI.UI;
     using Hexa.NET.Utilities.Text;
     using System;
     using System.Numerics;
@@ -181,7 +180,6 @@
 
             if ((flags & ToastMessageFlags.Spinner) != 0)
             {
-              
                 var spinnerSize = Spinner(draw, pos, fontSize * 0.5f, 2, 0xffffffff);
                 pos.X += spinnerSize.X + style.ItemSpacing.X;
             }

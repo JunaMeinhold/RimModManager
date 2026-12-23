@@ -45,6 +45,7 @@
         private bool refreshUI = false;
         private int focusOnIndex = -1;
         private FilteredList<RimMod>? focusOnTarget;
+        private readonly SemaphoreSlim loadOrderLock = new(1);
 
         public MainWindow()
         {
@@ -273,9 +274,13 @@
                     refreshUI = false;
                 }
 
+                ImGui.BeginDisabled(loadOrderLock.CurrentCount == 0);
+
                 DisplayInactive("##ModsPanel"u8, "Inactive"u8, new(splitB, -height));
                 ImGuiSplitter.VerticalSplitter("SplitB"u8, ref splitB, 0, float.MaxValue, -height);
                 DisplayActive("##LoadOrder"u8, "Active"u8, new(0, -height));
+
+                ImGui.EndDisabled();
 
                 ImGui.BeginChild("dawd"u8);
 
@@ -309,12 +314,12 @@
                         MissingDependenciesDialog dialog = new(loadOrder, missingMods);
                         dialog.Show((s, r) =>
                         {
-                            Sort().ToToast("Sorting mods");
+                            _ = TriggerSort();
                         });
                     }
                     else
                     {
-                        Sort().ToToast("Sorting mods");
+                        _ = TriggerSort();
                     }
                 }
                 ImGui.SameLine();
@@ -354,6 +359,13 @@
             updater.CheckForUpdatesAsync(mods, message, default).ContinueWith(x => message.Close());
         }
 
+        private async Task TriggerSort()
+        {
+            var hasLock = await loadOrderLock.WaitAsync(0);
+            if (!hasLock) return;
+            Sort().ContinueWith(t => { loadOrderLock.Release(); }).ToToast("Sorting mods");
+        }
+
         private async Task Sort()
         {
             await DatabaseUpdater.EnsureUpdatedAsync();
@@ -366,7 +378,7 @@
                 ToastMessage message = new(ex.Message, "A cycle was detected in the mod dependencies. Please check the mod dependencies and try again.");
                 message.Show();
             }
-        
+
             RefreshUI();
         }
 

@@ -30,7 +30,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Hexa.NET.KittyUI" Version="1.1.14" />
+		<PackageReference Include="Hexa.NET.KittyUI" Version="1.2.0" />
 
 		<PackageReference Include="LibGit2Sharp" Version="0.31.0" />
 

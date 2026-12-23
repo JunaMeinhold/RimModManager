@@ -1,18 +1,12 @@
-﻿using Hexa.NET.ImGui;
-using Hexa.NET.KittyUI;
-using Hexa.NET.KittyUI.Debugging;
+﻿using Hexa.NET.KittyUI;
 using Hexa.NET.KittyUI.UI;
-using Hexa.NET.Logging;
 using RimModManager;
 using System.Numerics;
 using System.Reflection;
 
 AppBuilder.Create()
-    .AddWindow<MainWindow>()
-    .AddTitleBar<TitleBar>()
     .EnableDebugTools(true)
     .SetLogFolder(Paths.LogFolder)
-    .SetTitle("Rim Mod Manager")
     .ImGuiConfigure((ctx, io) =>
     {
         unsafe
@@ -95,4 +89,8 @@ AppBuilder.Create()
         .AddFontFromEmbeddedResource(current, "RimModManager.assets.fonts.fa-solid-900.ttf", 18f, glyphRanges)
         .AddFontFromEmbeddedResource(current, "RimModManager.assets.fonts.fa-brands-400.ttf", 18f, glyphRanges);
     })
+    .Build()
+    .AddWindow<MainWindow>()
+    .UseTitleBar<TitleBar>()
+    .SetTitle("Rim Mod Manager")
     .Run();
