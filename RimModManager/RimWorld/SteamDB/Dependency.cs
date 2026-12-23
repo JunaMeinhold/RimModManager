@@ -1,21 +1,54 @@
 ﻿namespace RimModManager.RimWorld.SteamDB
 {
-    using Newtonsoft.Json;
+    using System.Text.Json;
+    using System.Text.Json.Serialization;
 
+    [JsonConverter(typeof(DependencyConverter))]
     public struct Dependency
     {
         public string Name { get; set; }
 
         public string Url { get; set; }
+    }
 
-        public void Read(JsonReader reader)
+    public class DependencyConverter : JsonConverter<Dependency>
+    {
+        public override Dependency Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            reader.Read();
-            if (reader.TokenType == JsonToken.StartArray)
+            Dependency dependency = new();
+            if (reader.TokenType != JsonTokenType.StartArray)
             {
-                Name = reader.ReadAsString()!;
-                Url = reader.ReadAsString()!;
+                reader.Skip();
+                return dependency;
             }
+
+            int index = 0;
+            while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            {
+                if (index == 0)
+                {
+                    dependency.Name = reader.GetString()!;
+                }
+                else if (index == 1)
+                {
+                    dependency.Url = reader.GetString()!;
+                }
+                else
+                {
+                    reader.Skip();
+                }
+                index++;
+            }
+
+            return dependency;
+        }
+
+        public override void Write(Utf8JsonWriter writer, Dependency value, JsonSerializerOptions options)
+        {
+            writer.WriteStartArray();
+            writer.WriteStringValue(value.Name);
+            writer.WriteStringValue(value.Url);
+            writer.WriteEndArray();
         }
     }
 }

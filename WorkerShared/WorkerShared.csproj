@@ -8,7 +8,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Hexa.NET.KittyUI" Version="1.1.7" />
+		<PackageReference Include="Hexa.NET.Utilities" Version="2.2.12" />
 	</ItemGroup>
 
 </Project>
