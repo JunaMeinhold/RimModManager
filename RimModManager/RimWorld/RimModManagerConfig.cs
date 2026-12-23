@@ -41,7 +41,7 @@
                 return false;
             }
 
-            if (!File.Exists(Path.Combine(GameFolder, "RimWorldWin64.exe")))
+            if (!File.Exists(GetGameExecutablePath(GameFolder)))
             {
                 return false;
             }
@@ -52,6 +52,17 @@
             }
 
             return true;
+        }
+
+        private static string GetGameExecutablePath(string gameFolder)
+        {
+            var path = Path.Combine(gameFolder, "RimWorld.exe");
+            if (File.Exists(path))
+            {
+                return path;
+            }
+
+            return Path.Combine(gameFolder, "RimWorldWin64.exe");
         }
 
         public static RimModManagerConfig Load(out bool isNew)
@@ -100,7 +111,7 @@
         public void LaunchGame()
         {
             if (!Directory.Exists(GameFolder)) return;
-            var gameAppPath = Path.Combine(GameFolder, "RimWorldWin64.exe");
+            var gameAppPath = GetGameExecutablePath(GameFolder);
             if (!File.Exists(gameAppPath)) return;
             try
             {

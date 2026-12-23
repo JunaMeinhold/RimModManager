@@ -8,21 +8,36 @@
 
         public static bool Detect(RimModManagerConfig config)
         {
-            string logFilePath = Path.Combine(LocalLow, @"Ludeon Studios\RimWorld by Ludeon Studios\Player.log");
+            var dataFolder = Path.Combine(LocalLow, @"Ludeon Studios\RimWorld by Ludeon Studios");
+            var logFilePath = Path.Combine(dataFolder, "Player.log");
+            var newLogFilePath = Path.Combine(dataFolder, @"Logs\Player.log");
+
+            if (File.GetLastWriteTimeUtc(newLogFilePath) > File.GetLastWriteTimeUtc(logFilePath))
+            {
+                logFilePath = newLogFilePath;
+            }
 
             if (File.Exists(logFilePath))
             {
                 using var fs = File.Open(logFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                using var reader = new StreamReader(fs);
+                using StreamReader reader = new(fs);
 
                 string? line = null;
                 while ((line = reader.ReadLine()) != null)
                 {
-                    if (line.StartsWith("Mono path[0] ="))
+                    var isCommand = line.StartsWith("Command:");
+                    if (isCommand || line.StartsWith("Mono path[0] ="))
                     {
                         // Extract the path from the log line (e.g., 'D:/SteamLibrary/steamapps/common/RimWorld/RimWorldWin64_Data/Managed')
-                        var path = line.AsSpan("Mono path[0] =".Length).Trim().Trim('\'');
-                        var basePath = BacktrackPath(path, 2).ToString();
+                        string basePath;
+                        if (isCommand)
+                        {
+                            basePath = BacktrackPath(line.AsSpan("Command:".Length).Trim().Trim('"'), 1).ToString();
+                        }
+                        else
+                        {
+                            basePath = BacktrackPath(line.AsSpan("Mono path[0] =".Length).Trim().Trim('\''), 2).ToString();
+                        }
 
                         if (Directory.Exists(basePath))
                         {
